@@ -13,7 +13,7 @@ let muted = false, canvas, ctx, dpr = 1;
 // ---------- 参数表：界面由数据生成，加一个旋钮只改这里 ----------
 const SPEC = {
   motor: [
-    { k: 'threshold', label: '噪声门限', min: 0, max: 20, step: 0.5, dec: 1,
+    { k: 'threshold', label: '噪声门限', min: 0, max: 20, step: 0.1, dec: 1,
       desc: '低于它的声音不算震动' },
     { k: 'strength', label: '震动强度', min: 0, max: 200, step: 1,
       desc: '整体比例，100 = 原始' },

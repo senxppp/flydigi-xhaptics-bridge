@@ -1,30 +1,51 @@
 #!/usr/bin/env python3
-"""一键解除 HidHide 隐藏（回滚开关）。
+"""一键解除本链路的 HidHide 隐藏（退出清理 / 回滚开关）。
 
-适用：游戏看不到手柄/震动消失/任何异常——先跑这个，秒级恢复到隐藏前状态。
-再做：--dev-unhide 两个游戏接口 + cloak-off（双保险）。
-需要管理员权限（与配置时一致）。"""
+v2（2026-12-04）：不再依赖写死的实例路径——按 VID_37D7&PID_2501 模式匹配
+dev-list 里的所有条目逐个解除。实例路径随重插/换口会变，旧版只清两条固定
+ID 会留幽灵条目，而第三方工具（如 ApexSenseBridge）只要检测到"已有 HidHide
+配置"就拒绝接管，幽灵条目也会挡它。链路启动后自愈线程会自动补隐，本脚本
+随时可安全执行。需要管理员权限（与配置时一致）。
+用法：python -I tools/hidhide_revert.py
+"""
+import os
+import re
 import subprocess
 import sys
 
 CLI = r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe"
-HIDDEN = [
-    r"USB\VID_37D7&PID_2501&MI_00\6&30DF0C63&0&0000",   # 物理 XInput 手柄接口
-    r"HID\VID_37D7&PID_2501&IG_00\8&2173FFBC&0&0000",   # 物理 HID 游戏控制器集合
+PAT = "VID_37D7&PID_2501"      # 只清本链路管理的物理手柄条目，不碰别人的
+LEGACY = [                      # dev-list 查询失败时的兜底（旧版写死的两条）
+    r"USB\VID_37D7&PID_2501&MI_00\6&30DF0C63&0&0000",
+    r"HID\VID_37D7&PID_2501&IG_00\8&2173FFBC&0&0000",
 ]
 
 
+def run(*args):
+    return subprocess.run([CLI] + list(args), capture_output=True, text=True,
+                          timeout=15)
+
+
 def main():
-    ok = True
-    for dev in HIDDEN:
-        r = subprocess.run([CLI, "--dev-unhide", dev], capture_output=True, text=True)
-        print("[%s] dev-unhide %s" % ("OK" if r.returncode == 0 else "FAIL", dev))
-        ok = ok and r.returncode == 0
-    r = subprocess.run([CLI, "--cloak-off"], capture_output=True, text=True)
-    print("[%s] cloak-off（全局开关）" % ("OK" if r.returncode == 0 else "FAIL"))
-    r = subprocess.run([CLI, "--dev-list"], capture_output=True, text=True)
-    print("剩余隐藏列表:", r.stdout.strip() or "(空)")
-    return 0 if ok else 1
+    if not os.path.isfile(CLI):
+        print("HidHideCLI 不存在，跳过清理")
+        return 0
+    r = run("--dev-list")
+    if r.returncode == 0:
+        targets = sorted({x for x in re.findall(r'"([^"]+)"', r.stdout or "")
+                          if PAT.upper() in x.upper()})
+    else:
+        targets = sorted(set(LEGACY))   # dev-list 都读不到，退回旧兜底
+    ok = 0
+    for iid in targets:
+        rr = run("--dev-unhide", iid)
+        ok += (rr.returncode == 0)
+        print("[%s] dev-unhide %s" % ("OK" if rr.returncode == 0 else "FAIL", iid))
+    rr = run("--cloak-off")
+    print("[%s] cloak-off" % ("OK" if rr.returncode == 0 else "FAIL"))
+    left = run("--dev-list").stdout.strip()
+    print("剩余隐藏列表:", left or "(空)")
+    return 0 if (not targets or ok == len(targets)) else 1
 
 
 if __name__ == "__main__":

@@ -2212,7 +2212,9 @@ class UsbIpServer:
 # ---- HidHide 自愈（§27-B2，2026-11-22）：物理手柄重枚举会换实例路径，旧隐藏
 # 条目指向幽灵 → 物理 UI 对非白名单进程重新可见（游戏里双输入）。低频线程每
 # 60s 对账一次：活的 2501 游戏接口不在隐藏表里就补隐 + 确保 cloak-on。
-# 幽灵条目无害（匹配不到任何设备），不清理。判据与 tools/hidhide_setup.py 一致。
+# 幽灵条目清理（2026-12-04）：幽灵对游戏无害，但第三方工具（ApexSenseBridge）
+# 检测到"已有 HidHide 配置"就拒绝接管——对账时把指向已不在线实例的 2501 条目
+# 一并解除，保持隐藏表最小。判据与 tools/hidhide_setup.py 一致。
 _HIDHIDE_CLI = r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe"
 
 
@@ -2254,7 +2256,17 @@ def hidhide_watch_loop():
             live = _hidhide_gamepad_iids()
             if not live:
                 continue                       # 物理手柄不在线，无从谈起
-            missing = [iid for iid in live if iid not in _hidhide_hidden_iids()]
+            hidden = _hidhide_hidden_iids()
+            # 幽灵条目：指向已不在线实例的 2501 条目 → 解除（见上方注释）
+            stale = [h for h in hidden
+                     if "VID_37D7&PID_2501" in h.upper() and h not in live]
+            for iid in stale:
+                subprocess.run([_HIDHIDE_CLI, "--dev-unhide", iid],
+                               capture_output=True, text=True, timeout=15)
+            if stale:
+                hidden = _hidhide_hidden_iids()
+                _diag("HidHide 自愈：清幽灵条目 %d 条" % len(stale))
+            missing = [iid for iid in live if iid not in hidden]
             if missing:
                 ok = 0
                 for iid in missing:
