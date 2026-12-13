@@ -442,3 +442,8 @@ fakegame/            假游戏桩（让引擎认为有游戏在跑）
 设备虚拟化的思路参考了开源项目 VIIPER（GPLv3）的公开设计讨论。
 本项目**未包含也未链接**其源码——只借用了"相位基准调度"这一条设计思想，
 代码是独立写的，因此本项目采用 MIT。
+
+## 交流 / 反馈
+
+- Bilibili：[@1027151705](https://space.bilibili.com/1027151705)（更新动态与演示视频）
+- Bug 与功能建议请直接开 [Issue](https://github.com/senxppp/flydigi-xhaptics-bridge/issues)
