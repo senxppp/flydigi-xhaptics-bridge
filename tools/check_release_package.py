@@ -11,6 +11,14 @@ from pathlib import Path
 import sys
 import zipfile
 
+# runner 控制台默认 cp1252：本脚本的中文 print（含成功路径的 [PASS]）会
+# UnicodeEncodeError。强制 UTF-8 输出，与 build_release.py 同款保护。
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 ROOT = Path(__file__).resolve().parent.parent
 
 REQUIRED_FILES = [
