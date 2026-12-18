@@ -81,6 +81,9 @@ def copy_data() -> None:
         if src.is_dir():
             shutil.copytree(src, dst, dirs_exist_ok=True)
         else:
+            # copy2 不会自建父目录：assets/icon.ico 的父目录 release/assets
+            # 不存在时直接 WinError 3（runner 上首跑实锤）
+            dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
 
 
