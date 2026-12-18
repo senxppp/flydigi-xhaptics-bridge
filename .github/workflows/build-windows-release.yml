@@ -1,0 +1,36 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build Windows executables
+        run: python -I tools/build_release.py
+
+      - name: Validate release package
+        run: python -I tools/check_release_package.py dist/release
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: haptic-bridge-win64
+          path: |
+            dist/release
+            dist/haptic-bridge-release-win64.zip

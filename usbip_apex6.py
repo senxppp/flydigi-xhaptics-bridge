@@ -1077,6 +1077,23 @@ def decode_57(payload):
     return lv1(tv), lv1(lv, True, "l"), lv1(rv, True, "r")
 
 
+def _writer_launch():
+    """解析写进程启动命令。返回 (cmd, missing)：
+      cmd 为 None 表示无法启动；missing 指明缺失文件的完整路径。
+    冻结模式（PyInstaller exe）：k5_writer.exe 必须与主程序同目录（发布包
+    漏打包此文件时握把/扳机输出全部失效，必须明确报出缺失路径）；
+    脚本模式：python -I k5_writer.py。"""
+    if getattr(sys, "frozen", False):
+        exe = os.path.join(_BASE, "k5_writer.exe")
+        if not os.path.isfile(exe):
+            return None, exe
+        return [exe], None
+    script = os.path.join(_BASE, "k5_writer.py")
+    if not os.path.isfile(script):
+        return None, script
+    return [sys.executable, "-I", script], None
+
+
 class K5:
     # k5 偏心转子补偿：6Pro 握把是音圈（小幅值有感），k5 转子需要高强度+持续才起转
     # 去重 TTL：即便写进程/设备状态与主进程失步，最多等这么久也会强制重发一帧，
@@ -1137,8 +1154,8 @@ class K5:
         self._sloww = 0             # 慢写（管道背压）次数
         self._phase = 0             # 落后超周期、相位重置次数
         K5._inst = self
-        self._spawn_writer()
-        print("[k5] 写进程已启动（独立 GIL 隔离）", flush=True)
+        if self._spawn_writer():
+            print("[k5] 写进程已启动（独立 GIL 隔离）", flush=True)
         threading.Thread(target=self._writer, daemon=True).start()
 
     def _spawn_writer(self):
@@ -1186,10 +1203,13 @@ class K5:
                     pass
             # 冻结模式（PyInstaller exe）：k5_writer.exe 与主程序同目录；
             # 脚本模式：python -I k5_writer.py
-            if getattr(sys, "frozen", False):
-                cmd = [os.path.join(_BASE, "k5_writer.exe")]
-            else:
-                cmd = [sys.executable, "-I", os.path.join(_BASE, "k5_writer.py")]
+            cmd, missing = _writer_launch()
+            if cmd is None:
+                print("[k5] ⚠ 写进程文件缺失: %s", flush=True)
+                print("[k5]   发布包漏打包 k5_writer 时会报此提示，"
+                      "请补齐该文件后重试（冻结模式必须与主程序同目录）",
+                      flush=True)
+                return False
             self._proc = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -1198,6 +1218,15 @@ class K5:
         except Exception as e:
             print("[k5] 写进程启动失败:", e, flush=True)
             self._proc = None
+            return False
+        if self._proc.poll() is not None:
+            # Popen 成功 ≠ 进程存活：exe 缺依赖/被打错会秒退。此前无条件打印
+            # "写进程已启动"，掩盖了"exe 根本没起来"的故障
+            rc = self._proc.returncode
+            print("[k5] ⚠ 写进程启动后立即退出 (code=%s)" % rc, flush=True)
+            self._proc = None
+            return False
+        return True
 
     def _k5_send(self, pend):
         """帧发往写进程（stdin 管道）。带 3 秒看门狗：子进程卡死在 dongle HID 写里
@@ -2215,7 +2244,19 @@ class UsbIpServer:
 # 幽灵条目清理（2026-12-04）：幽灵对游戏无害，但第三方工具（ApexSenseBridge）
 # 检测到"已有 HidHide 配置"就拒绝接管——对账时把指向已不在线实例的 2501 条目
 # 一并解除，保持隐藏表最小。判据与 tools/hidhide_setup.py 一致。
-_HIDHIDE_CLI = r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe"
+def _hidhide_cli():
+    """定位 HidHideCLI.exe。当前官方安装路径是架构中立的
+    %ProgramFiles%\\Nefarius Software Solutions\\HidHide\\HidHideCLI.exe，
+    只有旧版布局才在 x64 子目录。先查新路径再回退旧路径——写死旧路径会让
+    新版安装下自愈线程启动检查直接退出（隐藏/对账功能失效）。"""
+    pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+    root = os.path.join(pf, "Nefarius Software Solutions", "HidHide")
+    for rel in ("HidHideCLI.exe", os.path.join("x64", "HidHideCLI.exe")):
+        p = os.path.join(root, rel)
+        if os.path.isfile(p):
+            return p
+    # 都不存在时返回新官方路径，让上层报错信息指向当前布局
+    return os.path.join(root, "HidHideCLI.exe")
 
 
 def _hidhide_gamepad_iids():
@@ -2238,7 +2279,7 @@ def _hidhide_gamepad_iids():
 
 def _hidhide_hidden_iids():
     try:
-        r = subprocess.run([_HIDHIDE_CLI, "--dev-list"],
+        r = subprocess.run([_hidhide_cli(), "--dev-list"],
                            capture_output=True, text=True, timeout=15)
     except Exception:
         return set()
@@ -2247,8 +2288,9 @@ def _hidhide_hidden_iids():
 
 
 def hidhide_watch_loop():
-    if not os.path.isfile(_HIDHIDE_CLI):
-        print("[hidhide] CLI 不存在，自愈线程退出", flush=True)
+    cli = _hidhide_cli()
+    if not os.path.isfile(cli):
+        print("[hidhide] CLI 不存在（%s），自愈线程退出" % cli, flush=True)
         return
     while True:
         _t.sleep(60)
@@ -2261,7 +2303,7 @@ def hidhide_watch_loop():
             stale = [h for h in hidden
                      if "VID_37D7&PID_2501" in h.upper() and h not in live]
             for iid in stale:
-                subprocess.run([_HIDHIDE_CLI, "--dev-unhide", iid],
+                subprocess.run([cli, "--dev-unhide", iid],
                                capture_output=True, text=True, timeout=15)
             if stale:
                 hidden = _hidhide_hidden_iids()
@@ -2270,10 +2312,10 @@ def hidhide_watch_loop():
             if missing:
                 ok = 0
                 for iid in missing:
-                    r = subprocess.run([_HIDHIDE_CLI, "--dev-hide", iid],
+                    r = subprocess.run([cli, "--dev-hide", iid],
                                        capture_output=True, text=True, timeout=15)
                     ok += (r.returncode == 0)
-                subprocess.run([_HIDHIDE_CLI, "--cloak-on"],
+                subprocess.run([cli, "--cloak-on"],
                                capture_output=True, text=True, timeout=15)
                 _diag("HidHide 自愈：补隐 %d/%d %s" % (ok, len(missing), missing))
         except Exception as e:

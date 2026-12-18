@@ -63,7 +63,8 @@ def main():
     bad = []
     for target in sorted(refs):
         where = refs[target]
-        ok = os.path.isfile(os.path.join(HERE, target))
+        ok = any(os.path.isfile(os.path.join(HERE, sub, target))
+                 for sub in ("", "tools"))
         print('%s %-28s 被 %d 处引用  %s' % ('[PASS]' if ok else '[FAIL]', target,
                                             len(where), ', '.join(where[:3])
                                             + (' …' if len(where) > 3 else '')))

@@ -292,6 +292,17 @@ python -I stop_chain.py
 
 Windows 批处理封装：`Start-全链路.bat` / `Stop-全链路.bat` / `Start-Hotplug.bat` / `Start-Keepalive.bat`。
 
+### 发布构建（Windows）
+
+预编译包必须同时包含 `app.exe`、`server.exe`、`k5_writer.exe`，以及 `motor_config.json`、`app.ini.example` 和 `ui/` 资源。PyInstaller 冻结包不附带独立 Python 解释器，因此打包版不能回退到 `python k5_writer.py`；缺 `k5_writer.exe` 时 k5 后端会直接启动失败。
+
+```bash
+python -m pip install pyinstaller hidapi
+python -I tools/build_release.py
+```
+
+`tools/check_release_package.py` 会在打包后校验三个 exe、配置模板与界面资源；缺件或空文件时退出码为 1，避免再次发布漏带 writer 的压缩包。
+
 ## 扳机：三种物理量，只有两种能用
 
 目标手柄的扳机是**力反馈电机**（会顶手），不是音频马达（不会振）。这个区别决定了所有参数：

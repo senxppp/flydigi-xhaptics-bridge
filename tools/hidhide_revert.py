@@ -13,7 +13,19 @@ import re
 import subprocess
 import sys
 
-CLI = r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe"
+def _find_cli():
+    """新版 HidHide 安装路径是架构中立的（HidHide\\HidHideCLI.exe），
+    旧版才在 x64 子目录——先查新路径再回退。"""
+    pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+    root = os.path.join(pf, "Nefarius Software Solutions", "HidHide")
+    for rel in ("HidHideCLI.exe", os.path.join("x64", "HidHideCLI.exe")):
+        p = os.path.join(root, rel)
+        if os.path.isfile(p):
+            return p
+    return os.path.join(root, "HidHideCLI.exe")
+
+
+CLI = _find_cli()
 PAT = "VID_37D7&PID_2501"      # 只清本链路管理的物理手柄条目，不碰别人的
 LEGACY = [                      # dev-list 查询失败时的兜底（旧版写死的两条）
     r"USB\VID_37D7&PID_2501&MI_00\6&30DF0C63&0&0000",
