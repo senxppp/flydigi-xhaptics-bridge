@@ -20,8 +20,22 @@
 import subprocess
 import sys
 
-CLI = r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe"
 import os as _os
+
+
+def _find_cli():
+    """新版 HidHide 安装路径是架构中立的（HidHide\\HidHideCLI.exe），
+    旧版才在 x64 子目录——先查新路径再回退。"""
+    pf = _os.environ.get("ProgramFiles", r"C:\Program Files")
+    root = _os.path.join(pf, "Nefarius Software Solutions", "HidHide")
+    for rel in ("HidHideCLI.exe", _os.path.join("x64", "HidHideCLI.exe")):
+        p = _os.path.join(root, rel)
+        if _os.path.isfile(p):
+            return p
+    return _os.path.join(root, "HidHideCLI.exe")
+
+
+CLI = _find_cli()
 
 _SCRIPT_DIR = _os.path.dirname(_os.path.abspath(__file__))
 # 发布布局：tools/ 与 exe 同级（exe 在 tools/ 的上一级）；开发目录：exe 在 ../八爪鱼k5/
@@ -86,7 +100,8 @@ def setup():
                 targets.append(os.path.join(SS_DIR, f))
     except OSError:
         print("  空间站目录不可达，跳过")
-    targets.append(CLI)
+    if _os.path.isfile(CLI):
+        targets.append(CLI)
     for t in targets:
         r = run("--app-reg", t)
         print("  [%s] %s" % ("OK" if r.returncode == 0 else "FAIL", t))
