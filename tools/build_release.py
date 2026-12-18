@@ -14,6 +14,14 @@ import shutil
 import subprocess
 import sys
 
+# GitHub Actions runner 控制台默认 cp1252：末尾 [PASS] 中文 print 会直接
+# UnicodeEncodeError 把构建判败（第二次 runner 实锤）。强制 UTF-8 输出。
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 if str(TOOLS) not in sys.path:
