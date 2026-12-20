@@ -32,6 +32,8 @@ REQUIRED_FILES = [
     "ui/style.css",
     "ui/app.js",
     "assets/icon.ico",
+    "Start-全链路.bat",
+    "Stop-全链路.bat",
 ]
 
 

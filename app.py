@@ -59,6 +59,16 @@ if _MISSING:
                           % ", ".join(_MISSING))
 elif not ENGINE_DIR:
     ENGINE_DIR = os.path.dirname(ENGINE)
+if "engine" in _MISSING:
+    # 引擎下载入口被官方设备门控（检测到 6 Pro 才解锁）：本程序虚拟出的
+    # 6 Pro 照常挂载即可解锁。明确告诉新用户这个先后顺序，别让他以为坏了
+    STARTUP_ISSUES.append("仅设备模式：未配置引擎路径——虚拟 6 Pro 仍会挂载。"
+                          "先用浏览器打开 space_station.flydigi.com 下载引擎"
+                          "（WebHID 选虚拟设备），装好后在 app.ini 填 engine / "
+                          "engine_dir 并重启本程序")
+elif ENGINE and not os.path.isfile(ENGINE):
+    STARTUP_ISSUES.append("仅设备模式：engine 路径不存在: %s —— 虚拟 6 Pro 仍会挂载，"
+                          "请确认引擎安装位置后修正 app.ini" % ENGINE)
 
 _proc_srv = {"p": None}
 # 编排互斥锁：keepalive 的 quick_cycle、GUI 按钮的 reload_inline、热插拔自动重载

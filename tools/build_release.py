@@ -44,6 +44,8 @@ DATA_ITEMS = [
     "README.md",
     "ui",
     "assets/icon.ico",
+    "Start-全链路.bat",
+    "Stop-全链路.bat",
 ]
 
 

@@ -405,7 +405,7 @@ for t in test_*.py; do python -I "$t"; done
 ## FAQ（评论区高频问题）
 
 **Q：引擎（xHaptics）从哪里下载？**
-官方下载入口是**设备门控**的：不插 Apex 6 Pro，官网/空间站不会给你下载按钮。解法就是本桥自己——直接跑 `Start-全链路.bat`（或 `reload_chain.py`）：引擎未安装/未配置时自动进入**仅设备模式**，虚拟 6 Pro 照常挂载、不再死等引擎信号。此时用 Edge/Chrome 打开飞智网页版空间站（space_station.flydigi.com，WebHID 权限选虚拟设备），网页检测到 6 Pro 即解锁下载入口，从中下载引擎/空间站安装包；装好并在 `app.ini` 填好 `engine` / `engine_dir` 后，**再跑一次启动脚本**即进入完整链路。本项目实测对齐引擎 **5.0.2.12**（网页版空间站在线升级过）：若后续版本导致帧布局变化，跑 `python -I test_vibe_chain.py` 字节级验证。
+官方下载入口是**设备门控**的：不插 Apex 6 Pro，官网/空间站不会给你下载按钮。解法就是本桥自己——直接跑 `Start-全链路.bat`（v8.4+ 发布包自带；双模式：有 app.exe 走免 Python 编排，源码布局走 python 脚本）：引擎未安装/未配置时自动进入**仅设备模式**，虚拟 6 Pro 照常挂载、不再死等引擎信号。此时用 Edge/Chrome 打开飞智网页版空间站（space_station.flydigi.com，WebHID 权限选虚拟设备），网页检测到 6 Pro 即解锁下载入口，从中下载引擎/空间站安装包；装好并在 `app.ini` 填好 `engine` / `engine_dir` 后，**再跑一次启动脚本**即进入完整链路。本项目实测对齐引擎 **5.0.2.12**（网页版空间站在线升级过）：若后续版本导致帧布局变化，跑 `python -I test_vibe_chain.py` 字节级验证。
 
 **Q：黑武士 5 Pro / 其他品牌的 XInput 手柄能用吗？**
 能。`motor_config.json` 里 `output_backend` 改成 `xinput`，`xinput_index` 填手柄槽位（`-1` 自动识别）。启动前确认物理手柄占的是哪个 XInput 槽，别打到虚拟设备上。自适应扳机阻尼、扳机锁死只有八爪鱼 5 有，其他手柄只有扳机震动反馈。
