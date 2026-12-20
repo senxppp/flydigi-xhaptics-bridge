@@ -142,40 +142,59 @@ def main():
     log("6/9 等设备完全稳定 30 秒")
     time.sleep(30)
     log("7/9 启动官方引擎")
+    engine_ready = bool(ENGINE) and os.path.exists(ENGINE)
     if not ENGINE:
-        log("   [skip] app.ini 未配置 engine 路径，请手动启动引擎")
-    elif os.path.exists(ENGINE):
-        ps("Start-Process '%s' -WorkingDirectory '%s'" % (ENGINE, ENGINE_DIR))
+        log("   [skip] app.ini 未配置 engine 路径 → 仅设备模式：虚拟 6 Pro 照常挂载，"
+            "可先用浏览器打开 space_station.flydigi.com 下载引擎（WebHID 选虚拟设备，"
+            "官方下载入口需检测到 6 Pro 才解锁），装好后再跑一次本脚本")
+    elif not engine_ready:
+        log("   [!!] 引擎不存在：%s → 仅设备模式（设备仍会挂载，可去网页版空间站"
+            "下载引擎后再跑一次本脚本）" % ENGINE)
     else:
-        log("   [!!] 引擎不存在：%s" % ENGINE)
-    log("8/9 等引擎完成设备发现（监测 0x53 使能，最多 60 秒）…")
-    newest = None
-    for _ in range(60):
+        ps("Start-Process '%s' -WorkingDirectory '%s'" % (ENGINE, ENGINE_DIR))
+    if engine_ready:
+        log("8/9 等引擎完成设备发现（监测 0x53 使能，最多 60 秒）…")
+        newest = None
+        for _ in range(60):
+            time.sleep(1)
+            newest = os.path.join(BASE, "server.log")
+            if not os.path.exists(newest):
+                continue
+            try:
+                with open(newest, "r", encoding="utf-8", errors="replace") as f:
+                    content = f.read()
+                if "0x53 MotorRoute" in content:
+                    log("   检测到 0x53 使能（发现完成）")
+                    break
+            except OSError:
+                continue
+        time.sleep(60)  # 引擎发现流程需自行超时一次，之后重连才会触发快速路径
+        log("   设备重连（触发快速路径开播）")
+        run([USBIP, "detach", "-p", "1"], capture_output=True, timeout=30)
+        run(["pnputil", "/remove-device", r"USB\VID_37D7&PID_2502"],
+                       capture_output=True, timeout=30)
         time.sleep(1)
-        newest = os.path.join(BASE, "server.log")
-        if not os.path.exists(newest):
-            continue
-        try:
-            with open(newest, "r", encoding="utf-8", errors="replace") as f:
-                content = f.read()
-            if "0x53 MotorRoute" in content:
-                log("   检测到 0x53 使能（发现完成）")
-                break
-        except OSError:
-            continue
-    time.sleep(60)  # 引擎发现流程需自行超时一次，之后重连才会触发快速路径
-    log("   设备重连（触发快速路径开播）")
-    run([USBIP, "detach", "-p", "1"], capture_output=True, timeout=30)
-    run(["pnputil", "/remove-device", r"USB\VID_37D7&PID_2502"],
-                   capture_output=True, timeout=30)
-    time.sleep(1)
-    r = run([USBIP, "-t", "3241", "attach", "-r", "127.0.0.1", "-b", "1-1"],
+        r = run([USBIP, "-t", "3241", "attach", "-r", "127.0.0.1", "-b", "1-1"],
                        capture_output=True, text=True, errors="replace", timeout=60)
-    log("   " + ((r.stdout or r.stderr or "")).strip()[:50])
-    time.sleep(15)
+        log("   " + ((r.stdout or r.stderr or "")).strip()[:50])
+        time.sleep(15)
+    else:
+        # 引擎不在场：0x53 使能只可能来自引擎，死等 60s + 快速路径重连全是白等，
+        # 且"未检测到流"的告警会误导成启动失败。仅设备模式直接跳过这两段。
+        log("8/9 [skip] 仅设备模式：跳过 0x53 发现等待与快速路径重连"
+            "（设备保持挂载，等装好引擎后再跑一次本脚本）")
     # 旧的检测读 server_v*.log 里的 "[0x57" / "[stats" 标记，但 0x57 帧根本不打印、
     # stats 由独立线程写进 stats.log → 检测恒为失败 → 每次都额外重连一次，
     # 把刚点燃的会话打断。改为直接观测 stats.log 的 frames 增长，且不再自动重连。
+    if not engine_ready:
+        # 没引擎就永远不会有 0x57 流：30 秒验证必失败，白等还误导
+        log("   [skip] 仅设备模式：跳过 0x57 流验证（引擎装好后再跑本脚本即可进入完整链路）")
+        log("9/9 重启 watchdog")
+        spawn("watchdog.py", BASE, "watchdog_outN.log")
+        log("9/9 完成（仅设备模式：虚拟 6 Pro 已挂载。"
+            "打开 space_station.flydigi.com 下载引擎，装好并在 app.ini 填好路径后，"
+            "再跑一次本脚本进入完整链路）")
+        return 0
     log("   验证 0x57 流（stats.log 的 frames 增长）…")
     import re
 
